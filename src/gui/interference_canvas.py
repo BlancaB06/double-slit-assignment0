@@ -51,3 +51,8 @@ class InterferenceCanvas(QWidget):
             if prev is not None:
                 painter.drawLine(prev, pt)
             prev = pt
+
+            painter.setPen(QColor("#cbd5e1"))
+        painter.drawText(margin, 20, "Double-Slit Intensity Profile I(x)")
+        painter.drawText(margin + width - 90, margin + height + 24, "Screen x (m)")
+        painter.drawText(margin, margin + height + 24, Qt.AlignmentFlag.AlignLeft, "x_min")
