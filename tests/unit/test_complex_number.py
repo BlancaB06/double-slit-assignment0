@@ -58,7 +58,8 @@ def test_arithmetic_and_reverse_ops() -> None:
     assert math.isclose(inv.real, 0.0, abs_tol=1e-12)
     assert math.isclose(inv.imag, -1.0, abs_tol=1e-12)
 
-   
+    with pytest.raises(ZeroDivisionError):
+        _ = a / ComplexNumber(0.0, 0.0)
 
 
 def test_exp() -> None:
