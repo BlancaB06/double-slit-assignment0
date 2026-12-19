@@ -39,3 +39,20 @@ def double_slit_amplitude(
     psi1 = ComplexNumber.from_polar(amp, k * r1)
     psi2 = ComplexNumber.from_polar(amp, k * r2)
     return psi1 + psi2
+
+def double_slit_intensity(
+    x_m: float,
+    wavelength_m: float,
+    slit_separation_m: float,
+    screen_distance_m: float,
+    amplitude: float = 1.0,
+) -> float:
+    """Compute intensity I = |psi|^2 at screen position x_m."""
+    psi = double_slit_amplitude(
+        x_m=x_m,
+        wavelength_m=wavelength_m,
+        slit_separation_m=slit_separation_m,
+        screen_distance_m=screen_distance_m,
+        amplitude=amplitude,
+    )
+    return psi.magnitude_squared() **2
