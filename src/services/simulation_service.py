@@ -23,3 +23,24 @@ class SimulationConfig:
             raise ValueError("num_samples must be at least 3.")
         if self.screen_half_width_m <= 0.0:
             raise ValueError("screen_half_width_m must be positive.")
+
+class SimulationService:
+    """Orchestrates screen sampling without exposing math internals to the GUI."""
+
+    def __init__(self, config: SimulationConfig | None = None) -> None:
+        self.config = config or SimulationConfig()
+
+    def compute_profile(self) -> tuple[list[float], list[float]]:
+        """Return (positions_m, intensities) for the configured screen."""
+        n = self.config.num_samples
+        half_w = self.config.screen_half_width_m
+        step = (2.0 * half_w) / n
+        positions = [-half_w + i * step for i in range(n)]
+        intensities = sample_screen_intensity(
+            positions_m=positions,
+            wavelength_m=self.config.wavelength_m,
+            slit_separation_m=self.config.slit_separation_m,
+            screen_distance_m=self.config.screen_distance_m,
+            amplitude=self.config.amplitude,
+        )
+        return positions, intensities
