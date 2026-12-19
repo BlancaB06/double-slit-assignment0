@@ -55,4 +55,4 @@ def double_slit_intensity(
         screen_distance_m=screen_distance_m,
         amplitude=amplitude,
     )
-    return psi.magnitude_squared() **2
+    return psi.magnitude_squared() 
