@@ -36,3 +36,32 @@ def test_polar_and_properties() -> None:
 
     with pytest.raises(ValueError):
         ComplexNumber.from_polar(-1.0, 0.0)
+def test_arithmetic_and_reverse_ops() -> None:
+    a = ComplexNumber(1.0, 2.0)
+    b = ComplexNumber(3.0, -4.0)
+
+    assert a + b == ComplexNumber(4.0, -2.0)
+    assert 2 + a == ComplexNumber(3.0, 2.0)
+    assert a - b == ComplexNumber(-2.0, 6.0)
+    assert 5 - a == ComplexNumber(4.0, -2.0)
+    assert -a == ComplexNumber(-1.0, -2.0)
+
+    prod = a * b
+    assert prod == ComplexNumber(11.0, 2.0)
+    assert 2 * a == ComplexNumber(2.0, 4.0)
+
+    quot = ComplexNumber(11.0, 2.0) / b
+    assert math.isclose(quot.real, 1.0, rel_tol=1e-12)
+    assert math.isclose(quot.imag, 2.0, rel_tol=1e-12)
+
+    inv = 1 / ComplexNumber(0.0, 1.0)
+    assert math.isclose(inv.real, 0.0, abs_tol=1e-12)
+    assert math.isclose(inv.imag, -1.0, abs_tol=1e-12)
+
+   
+
+
+def test_exp() -> None:
+    euler = ComplexNumber(0.0, math.pi).exp()
+    assert math.isclose(euler.real, -1.0, abs_tol=1e-12)
+    assert math.isclose(euler.imag, 0.0, abs_tol=1e-12)
