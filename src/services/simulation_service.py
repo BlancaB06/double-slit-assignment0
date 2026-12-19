@@ -1,0 +1,25 @@
+"""Validation and orchestration service for double-slit simulations."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from math_framework.wave_optics import sample_screen_intensity
+
+
+@dataclass(frozen=True)
+class SimulationConfig:
+    """Validated parameters for a double-slit simulation."""
+
+    wavelength_m: float = 532e-9
+    slit_separation_m: float = 1.0e-4
+    screen_distance_m: float = 1.0
+    screen_half_width_m: float = 0.02
+    num_samples: int = 201
+    amplitude: float = 1.0
+
+    def __post_init__(self) -> None:
+        if self.num_samples < 3:
+            raise ValueError("num_samples must be at least 3.")
+        if self.screen_half_width_m <= 0.0:
+            raise ValueError("screen_half_width_m must be positive.")
