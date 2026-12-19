@@ -56,3 +56,21 @@ def double_slit_intensity(
         amplitude=amplitude,
     )
     return psi.magnitude_squared() 
+def sample_screen_intensity(
+    positions_m: list[float],
+    wavelength_m: float,
+    slit_separation_m: float,
+    screen_distance_m: float,
+    amplitude: float = 1.0,
+) -> list[float]:
+    """Compute intensity values for a list of screen positions."""
+    return [
+        double_slit_intensity(
+            x_m=x,
+            wavelength_m=wavelength_m,
+            slit_separation_m=slit_separation_m,
+            screen_distance_m=screen_distance_m,
+            amplitude=amplitude,
+        )
+        for x in positions_m
+    ]
