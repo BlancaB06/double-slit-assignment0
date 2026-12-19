@@ -34,3 +34,8 @@ class InterferenceCanvas(QWidget):
         width = max(1, self.width() - 2 * margin)
         height = max(1, self.height() - 2 * margin)
         max_i = max(self._intensities) or 1.0
+
+        # Axes
+        painter.setPen(QPen(QColor("#475569"), 1))
+        painter.drawLine(margin, margin + height, margin + width, margin + height)
+        painter.drawLine(margin, margin, margin, margin + height)
