@@ -25,7 +25,7 @@ def double_slit_amplitude(
 ) -> ComplexNumber:
     """Compute complex wave amplitude at screen position x_m for two point-like slits."""
     x = float(x_m)
-    if isinstance(x_m, bool) or not isinstance(x_m, (int, float)):
+    if isinstance(x_m, bool) or not isinstance(x_m, (int, float))or not math.isfinite(x):
         raise ValueError("x_m must be a finite real number.")
     wavelength = _validate_positive_finite(wavelength_m, "wavelength_m")
     slit_sep = _validate_positive_finite(slit_separation_m, "slit_separation_m")
