@@ -39,3 +39,15 @@ class InterferenceCanvas(QWidget):
         painter.setPen(QPen(QColor("#475569"), 1))
         painter.drawLine(margin, margin + height, margin + width, margin + height)
         painter.drawLine(margin, margin, margin, margin + height)
+
+        # Intensity curve
+        painter.setPen(QPen(QColor("#38bdf8"), 2.2))
+        n = len(self._intensities)
+        prev: QPointF | None = None
+        for i, intensity in enumerate(self._intensities):
+            x = margin + (i / (n - 1)) * width
+            y = margin + height - (intensity / max_i) * height
+            pt = QPointF(x, y)
+            if prev is not None:
+                painter.drawLine(prev, pt)
+            prev = pt
