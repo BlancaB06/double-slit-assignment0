@@ -32,3 +32,13 @@ def test_symmetry_and_sampling() -> None:
     assert len(intensities) == len(xs)
     assert math.isclose(intensities[0], intensities[-1], rel_tol=1e-12)
     assert math.isclose(intensities[1], intensities[-2], rel_tol=1e-12)
+
+def test_validation_errors() -> None:
+    with pytest.raises(ValueError):
+        double_slit_amplitude(math.nan, 500e-9, 1e-4, 1.0)
+
+    with pytest.raises(ValueError):
+        double_slit_amplitude(0.0, 0.0, 1e-4, 1.0)
+
+    with pytest.raises(TypeError):
+        double_slit_amplitude(0.0, True, 1e-4, 1.0)
