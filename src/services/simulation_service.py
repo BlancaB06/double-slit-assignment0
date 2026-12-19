@@ -34,7 +34,7 @@ class SimulationService:
         """Return (positions_m, intensities) for the configured screen."""
         n = self.config.num_samples
         half_w = self.config.screen_half_width_m
-        step = (2.0 * half_w) / n
+        step = (2.0 * half_w) / (n-1)
         positions = [-half_w + i * step for i in range(n)]
         intensities = sample_screen_intensity(
             positions_m=positions,
