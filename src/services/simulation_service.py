@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from math_framework.wave_optics import sample_screen_intensity
+from src.math_framework.wave_optics import sample_screen_intensity
 
 
 @dataclass(frozen=True)
