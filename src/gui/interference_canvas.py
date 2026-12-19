@@ -19,3 +19,18 @@ class InterferenceCanvas(QWidget):
         self._positions = positions
         self._intensities = intensities
         self.update()
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        painter.fillRect(self.rect(), QColor("#11161f"))
+
+        if len(self._intensities) < 2:
+            return
+
+        margin = 36
+        width = max(1, self.width() - 2 * margin)
+        height = max(1, self.height() - 2 * margin)
+        max_i = max(self._intensities) or 1.0
