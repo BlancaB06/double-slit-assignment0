@@ -58,6 +58,17 @@ def test_diagram_canvas_guards_nan_and_zero_parameters(qapp):
 def test_mainwindow_tabs_and_run_simulation_update(qapp, monkeypatch):
     monkeypatch.setattr(QMessageBox, "critical", lambda *args, **kwargs: None)
 
+    captured_calls: list[dict] = []
+    original_set_data = DoubleSlitDiagramCanvas.set_simulation_data
+
+    def spy_set_simulation_data(self, *args, **kwargs):
+        captured_calls.append({"args": args, "kwargs": kwargs})
+        return original_set_data(self, *args, **kwargs)
+
+    monkeypatch.setattr(
+        DoubleSlitDiagramCanvas, "set_simulation_data", spy_set_simulation_data
+    )
+
     window = MainWindow()
     try:
         tabs = window.visualization_tabs
@@ -69,14 +80,26 @@ def test_mainwindow_tabs_and_run_simulation_update(qapp, monkeypatch):
 
         initial_status = window.status_label.text()
         assert initial_status.startswith("Peak intensity:")
+        assert len(captured_calls) >= 1
 
         # Change parameters and re-run to verify both tabs' backing state refreshes.
         window.wavelength_nm.setValue(650.0)
         window.slit_sep_um.setValue(200.0)
         window.run_simulation()
 
-        assert window.diagram_canvas._wavelength_m == pytest.approx(650e-9)
-        assert window.diagram_canvas._slit_separation_m == pytest.approx(200e-6)
+        last_call = captured_calls[-1]
+        kwargs = last_call["kwargs"]
+        args = last_call["args"]
+
+        wavelength_m = kwargs.get("wavelength_m", args[0] if len(args) > 0 else None)
+        slit_sep_m = kwargs.get(
+            "slit_separation_m", args[1] if len(args) > 1 else None
+        )
+        intensities = kwargs.get("intensities", args[2] if len(args) > 2 else None)
+
+        assert wavelength_m == pytest.approx(650e-9)
+        assert slit_sep_m == pytest.approx(200e-6)
+        assert intensities is not None and len(intensities) > 0
         assert window.status_label.text().startswith("Peak intensity:")
     finally:
         window.close()
