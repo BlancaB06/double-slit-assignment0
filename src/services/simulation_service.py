@@ -23,6 +23,14 @@ class SimulationConfig:
             raise ValueError("num_samples must be at least 3.")
         if self.screen_half_width_m <= 0.0:
             raise ValueError("screen_half_width_m must be positive.")
+        if self.wavelength_m <= 0:
+             raise ValueError("wavelength_m must be positive")
+        if self.slit_separation_m <= 0:
+            raise ValueError("slit_separation_m must be positive")
+        if self.screen_distance_m <= 0:
+            raise ValueError("screen_distance_m must be positive")
+        if self.num_samples < 2:
+            raise ValueError("num_samples must be at least 2")
 
 class SimulationService:
     """Orchestrates screen sampling without exposing math internals to the GUI."""
