@@ -48,3 +48,15 @@ class MainWindow(QMainWindow):
 
         run_btn = QPushButton("Run Simulation")
         run_btn.clicked.connect(self.run_simulation)
+
+        controls = QFormLayout()
+        controls.addRow("Wavelength:", self.wavelength_nm)
+        controls.addRow("Slit separation:", self.slit_sep_um)
+        controls.addRow("Screen distance:", self.screen_dist_m)
+        controls.addRow("Samples:", self.num_samples)
+        controls.addRow(run_btn)
+        controls.addRow(self.status_label)
+
+        panel = QWidget()
+        panel.setLayout(controls)
+        panel.setFixedWidth(280)
