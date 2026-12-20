@@ -27,4 +27,21 @@ class MainWindow(QMainWindow):
         self.canvas = InterferenceCanvas()
         self.status_label = QLabel("Ready")
 
-       
+        self.wavelength_nm = QDoubleSpinBox()
+        self.wavelength_nm.setRange(200.0, 1200.0)
+        self.wavelength_nm.setValue(532.0)
+        self.wavelength_nm.setSuffix(" nm")
+
+        self.slit_sep_um = QDoubleSpinBox()
+        self.slit_sep_um.setRange(1.0, 2000.0)
+        self.slit_sep_um.setValue(100.0)
+        self.slit_sep_um.setSuffix(" µm")
+
+        self.screen_dist_m = QDoubleSpinBox()
+        self.screen_dist_m.setRange(0.1, 10.0)
+        self.screen_dist_m.setValue(1.0)
+        self.screen_dist_m.setSuffix(" m")
+
+        self.num_samples = QSpinBox()
+        self.num_samples.setRange(11, 2001)
+        self.num_samples.setValue(401)
