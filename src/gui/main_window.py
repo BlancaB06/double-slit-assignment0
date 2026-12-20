@@ -70,3 +70,11 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(container)
 
         self.run_simulation()
+
+    def build_config(self) -> SimulationConfig:
+        return SimulationConfig(
+            wavelength_m=self.wavelength_nm.value() * 1e-9,
+            slit_separation_m=self.slit_sep_um.value() * 1e-6,
+            screen_distance_m=self.screen_dist_m.value(),
+            num_samples=self.num_samples.value(),
+        )
