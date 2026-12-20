@@ -60,3 +60,13 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         panel.setLayout(controls)
         panel.setFixedWidth(280)
+
+        layout = QHBoxLayout()
+        layout.addWidget(panel)
+        layout.addWidget(self.canvas, stretch=1)
+
+        container = QWidget()
+        container.setLayout(layout)
+        self.setCentralWidget(container)
+
+        self.run_simulation()
