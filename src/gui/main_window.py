@@ -45,3 +45,6 @@ class MainWindow(QMainWindow):
         self.num_samples = QSpinBox()
         self.num_samples.setRange(11, 2001)
         self.num_samples.setValue(401)
+
+        run_btn = QPushButton("Run Simulation")
+        run_btn.clicked.connect(self.run_simulation)
