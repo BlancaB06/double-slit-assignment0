@@ -9,12 +9,15 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from services.simulation_service import SimulationConfig, SimulationService
+from .diagram_canvas import DoubleSlitDiagramCanvas
 from .interference_canvas import InterferenceCanvas
+
 
 class MainWindow(QMainWindow):
     """Desktop GUI for configuring and running double-slit simulations."""
@@ -25,6 +28,12 @@ class MainWindow(QMainWindow):
         self.resize(980, 520)
 
         self.canvas = InterferenceCanvas()
+        self.diagram_canvas = DoubleSlitDiagramCanvas()
+
+        self.visualization_tabs = QTabWidget()
+        self.visualization_tabs.addTab(self.canvas, "Intensity Profile (1D)")
+        self.visualization_tabs.addTab(self.diagram_canvas, "Wave Diagram")
+
         self.status_label = QLabel("Ready")
 
         self.wavelength_nm = QDoubleSpinBox()
@@ -63,7 +72,7 @@ class MainWindow(QMainWindow):
 
         layout = QHBoxLayout()
         layout.addWidget(panel)
-        layout.addWidget(self.canvas, stretch=1)
+        layout.addWidget(self.visualization_tabs, stretch=1)
 
         container = QWidget()
         container.setLayout(layout)
@@ -85,6 +94,11 @@ class MainWindow(QMainWindow):
             service = SimulationService(config)
             positions, intensities = service.compute_profile()
             self.canvas.set_profile(positions, intensities)
+            self.diagram_canvas.set_simulation_data(
+                wavelength_m=config.wavelength_m,
+                slit_separation_m=config.slit_separation_m,
+                intensities=intensities,
+            )
             self.status_label.setText(f"Peak intensity: {max(intensities):.4f}")
         except ValueError as exc:
             QMessageBox.critical(self, "Invalid parameters", str(exc))
