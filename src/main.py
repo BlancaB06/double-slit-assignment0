@@ -1,14 +1,11 @@
 """Application entrypoint for the Double-Slit Simulation desktop app."""
 
+
 from __future__ import annotations
 
 import sys
 
-try:
-    from PySide6.QtWidgets import QApplication
-except ImportError:  
-    from PyQt6.QtWidgets import QApplication
-
+from PySide6.QtWidgets import QApplication
 from gui.main_window import MainWindow
 
 
