@@ -52,11 +52,11 @@ def test_wave_optics_exp_nonzero_and_validations() -> None:
 
 
 def test_simulation_service_default_constructor_and_config_validation() -> None:
-    service = SimulationService()
-    profile = service.run()
-    assert len(profile.positions) == len(profile.intensities)
-    assert len(profile.positions) > 0
-    assert all(intensity >= 0.0 for intensity in profile.intensities)
+    service = SimulationService(SimulationConfig())
+    positions, intensities = service.compute_profile()
+    assert len(positions) == len(intensities)
+    assert len(positions) > 0
+    assert all(intensity >= 0.0 for intensity in intensities)
 
     with pytest.raises(ValueError):
         SimulationConfig(
@@ -73,8 +73,6 @@ def test_simulation_service_default_constructor_and_config_validation() -> None:
             screen_distance_m=1.0,
             num_samples=1,
         )
-
-
 def test_layer_import_boundaries() -> None:
     """Verifică strict arhitectura pe 3 straturi (fără dependențe inverse)."""
     from pathlib import Path
