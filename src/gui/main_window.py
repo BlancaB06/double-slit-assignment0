@@ -78,3 +78,13 @@ class MainWindow(QMainWindow):
             screen_distance_m=self.screen_dist_m.value(),
             num_samples=self.num_samples.value(),
         )
+
+    def run_simulation(self) -> None:
+        try:
+            config = self.build_config()
+            service = SimulationService(config)
+            positions, intensities = service.compute_profile()
+            self.canvas.set_profile(positions, intensities)
+            self.status_label.setText(f"Peak intensity: {max(intensities):.4f}")
+        except ValueError as exc:
+            QMessageBox.critical(self, "Invalid parameters", str(exc))
