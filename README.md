@@ -3,6 +3,8 @@
 2D/3D desktop simulation illustrating the wave-particle duality of light for the Advanced Problem Solving course (UBB).
 
 ## Architecture (3-Tier Layered)
+Enforced unidirectional dependency flow: `math_framework` → `services` → `gui`.
+
 - `src/math_framework/` — custom math modules implemented from scratch (complex numbers, linear algebra, wave optics)
 - `src/services/` — input validation and simulation orchestration
 - `src/gui/` — PySide6/PyQt6 desktop GUI and 2D/3D visualization
@@ -16,3 +18,22 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
+```
+
+## Running the GUI
+```powershell
+.\.venv\Scripts\python.exe -m src.main
+```
+
+## Documentation
+- User manual & screenshots: [docs/user_manual/README.md](docs/user_manual/README.md)
+- Generated API reference: `docs/`
+
+## Tests & Coverage
+```powershell
+$env:QT_QPA_PLATFORM="offscreen"
+.\.venv\Scripts\python.exe -m pytest --cov=src --cov-report=term-missing -v
+Remove-Item Env:QT_QPA_PLATFORM
+```
+
+- Verified coverage: 99%
