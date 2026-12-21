@@ -1,4 +1,5 @@
 import runpy
+import sys
 from unittest.mock import MagicMock
 import pytest
 import src.main as main_mod
@@ -25,6 +26,7 @@ def test_main_dunder_main_raises_system_exit(monkeypatch):
 
     monkeypatch.setattr("PySide6.QtWidgets.QApplication", MagicMock(return_value=app))
     monkeypatch.setattr("src.gui.main_window.MainWindow", MagicMock(return_value=window))
+    monkeypatch.delitem(sys.modules, "src.main", raising=False)
 
     with pytest.raises(SystemExit) as exc_info:
         runpy.run_module("src.main", run_name="__main__")
