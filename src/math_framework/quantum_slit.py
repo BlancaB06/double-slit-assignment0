@@ -143,4 +143,4 @@ def sample_particle_hits(
             else:
                 hi = mid
         hits.append(positions_m[lo])
-    return hits
+    return hits   
