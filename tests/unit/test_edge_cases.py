@@ -89,3 +89,10 @@ def test_layer_import_boundaries() -> None:
         for py_file in services_dir.rglob("*.py"):
             content = py_file.read_text(encoding="utf-8")
             assert "gui" not in content
+
+def test_simulation_config_bool_and_type_guards() -> None:
+    import math
+
+    for bad in (True, False, "532e-9", math.nan, math.inf, -math.inf, -1.0):
+        with pytest.raises((TypeError, ValueError)):
+            SimulationConfig(wavelength_m=bad)  # type: ignore[arg-type]

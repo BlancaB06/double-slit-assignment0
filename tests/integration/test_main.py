@@ -32,3 +32,17 @@ def test_main_dunder_main_raises_system_exit(monkeypatch):
         runpy.run_module("src.main", run_name="__main__")
 
     assert exc_info.value.code == 0
+
+def test_main_sys_path_guard_inserts_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pathlib import Path
+
+    main_path = Path(main_mod.__file__).resolve()
+    root_str = str(main_path.parents[1])
+    monkeypatch.setattr(sys, "path", [p for p in sys.path if p != root_str])
+
+    source = main_path.read_text(encoding="utf-8")
+    guard_block = "\n".join(source.splitlines()[:12]) + "\n"
+    ns: dict[str, object] = {"__file__": str(main_path)}
+    exec(compile(guard_block, str(main_path), "exec"), ns)
+
+    assert sys.path[0] == root_str
