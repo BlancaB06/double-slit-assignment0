@@ -1,4 +1,4 @@
-"""Validation and orchestration service for 3D double-slit simulations."""
+"""Validation and orchestration service for 2D and 3D double-slit simulations."""
 
 from __future__ import annotations
 
