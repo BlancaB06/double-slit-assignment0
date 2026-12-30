@@ -6,7 +6,17 @@ import math
 import random
 
 from PySide6.QtCore import QPointF, QTimer, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen, QWheelEvent
+from PySide6.QtGui import (
+    QColor,
+    QLinearGradient,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPolygonF,
+    QRadialGradient,
+    QWheelEvent,
+)
 from PySide6.QtWidgets import QWidget
 
 from .diagram_canvas import wavelength_to_color
@@ -33,7 +43,7 @@ class Scene3DCanvas(QWidget):
         self._half_width_m: float = 0.02
 
         self._yaw_deg: float = -28.0
-        self._pitch_deg: float = 22.0
+        self._pitch_deg: float = 20.0
         self._zoom: float = 1.0
         self._last_mouse: QPointF | None = None
         self._rng = random.Random(42)
@@ -88,7 +98,7 @@ class Scene3DCanvas(QWidget):
 
     def reset_camera(self) -> None:
         self._yaw_deg = -28.0
-        self._pitch_deg = 22.0
+        self._pitch_deg = 20.0
         self._zoom = 1.0
         self.update()
 
@@ -131,48 +141,109 @@ class Scene3DCanvas(QWidget):
         y2 = y * math.cos(pitch) - z1 * math.sin(pitch)
         z2 = y * math.sin(pitch) + z1 * math.cos(pitch)
 
-        fov = 4.5
-        factor = fov / max(1.3, fov + z2)
+        cam_dist = 7.6
+        factor = cam_dist / max(1.8, cam_dist + z2)
         return QPointF(cx + x1 * scale * factor * self._zoom, cy - y2 * scale * factor * self._zoom)
 
-    def _draw_quad(self, painter: QPainter, pts: list[QPointF], pen: QPen, fill: QColor) -> None:
+    def _draw_quad(self, painter: QPainter, pts: list[QPointF], pen: QPen, fill) -> None:
         painter.setPen(pen)
         painter.setBrush(fill)
-        painter.drawPolygon(pts)
+        painter.drawPolygon(QPolygonF(pts))
+
+    def _draw_optical_bench(self, painter: QPainter, cx: float, cy: float, scale: float, half_w: float) -> None:
+        floor_y = -0.68
+        z_min, z_max = -2.1, 1.45
+
+        # Subtle longitudinal rails
+        for i in range(-4, 5):
+            x = (i / 4.0) * half_w * 1.15
+            p0 = self._project(x, floor_y, z_min, cx, cy, scale)
+            p1 = self._project(x, floor_y, z_max, cx, cy, scale)
+            alpha = 34 if i % 2 == 0 else 18
+            painter.setPen(QPen(QColor(148, 163, 184, alpha), 1.0))
+            painter.drawLine(p0, p1)
+
+        # Transverse bench ticks
+        for k in range(-6, 7):
+            z = z_min + (k + 6) / 12.0 * (z_max - z_min)
+            p0 = self._project(-half_w * 1.15, floor_y, z, cx, cy, scale)
+            p1 = self._project(half_w * 1.15, floor_y, z, cx, cy, scale)
+            alpha = 28 if k % 3 == 0 else 14
+            painter.setPen(QPen(QColor(148, 163, 184, alpha), 1.0))
+            painter.drawLine(p0, p1)
 
     def paintEvent(self, event) -> None:  # noqa: N802
         del event
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            painter.fillRect(self.rect(), QColor("#0b1120"))
 
             w = float(self.width())
             h = float(self.height())
-            cx = w * 0.52
-            cy = h * 0.58
-            scale = min(w, h) * 0.65
+            cx = w * 0.50
+            cy = h * 0.56
+            scale = min(w, h) * 0.42
+
+            # Radial vignette backdrop
+            bg = QRadialGradient(QPointF(cx, cy * 0.85), max(w, h) * 0.72)
+            bg.setColorAt(0.0, QColor("#111b33"))
+            bg.setColorAt(0.6, QColor("#090f1d"))
+            bg.setColorAt(1.0, QColor("#050811"))
+            painter.fillRect(self.rect(), bg)
 
             beam_color = (
                 QColor("#38bdf8")
                 if self._source_mode == "electron"
                 else wavelength_to_color(self._wavelength_nm)
             )
-            frame_pen = QPen(QColor("#94a3b8"), 1.3)
+            beam_soft = QColor(beam_color)
+            beam_soft.setAlpha(44)
+            beam_rim = QColor(beam_color)
+            beam_rim.setAlpha(155)
 
-            # 1. Barrier plane with two slits at z = -0.75
             z_slit = -0.75
+            z_screen = 0.95
+            z_source = -1.75
             half_w = 1.15
             half_h = 0.48
             s_center = self._slit_sep_norm * half_w
             s_half = max(0.04, self._slit_width_norm * half_w)
 
+            self._draw_optical_bench(painter, cx, cy, scale, half_w)
+
+            # Source emitter indicator
+            src_pt = self._project(0.0, 0.0, z_source, cx, cy, scale)
+            src_glow = QRadialGradient(src_pt, 18.0 * self._zoom)
+            src_glow.setColorAt(0.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 170))
+            src_glow.setColorAt(1.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 0))
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(src_glow)
+            painter.drawEllipse(src_pt, 18.0 * self._zoom, 18.0 * self._zoom)
+            painter.setBrush(QColor("#f8fafc"))
+            painter.drawEllipse(src_pt, 2.8, 2.8)
+
+            # Volumetric diffraction cones from both slits to screen
+            if self._display_mode in ("both", "wave"):
+                for sign in (-1.0, 1.0):
+                    slit_x = sign * s_center
+                    cone_pts = [
+                        self._project(slit_x - s_half * 0.6, -half_h * 0.35, z_slit, cx, cy, scale),
+                        self._project(slit_x + s_half * 0.6, -half_h * 0.35, z_slit, cx, cy, scale),
+                        self._project(half_w * 0.85, half_h * 0.55, z_screen, cx, cy, scale),
+                        self._project(-half_w * 0.85, half_h * 0.55, z_screen, cx, cy, scale),
+                    ]
+                    cone_grad = QLinearGradient(cone_pts[0], cone_pts[2])
+                    cone_grad.setColorAt(0.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 38))
+                    cone_grad.setColorAt(1.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 6))
+                    self._draw_quad(painter, cone_pts, Qt.PenStyle.NoPen, cone_grad)
+
+            # 1. Barrier plane with two slits (acrylic glass look)
             segments = [
                 (-half_w, -s_center - s_half),
                 (-s_center + s_half, s_center - s_half),
                 (s_center + s_half, half_w),
             ]
-            barrier_fill = QColor(30, 41, 59, 130)
+            barrier_pen = QPen(QColor(203, 213, 225, 120), 1.15)
             for x0, x1 in segments:
                 if x1 > x0:
                     quad = [
@@ -181,27 +252,71 @@ class Scene3DCanvas(QWidget):
                         self._project(x1, half_h, z_slit, cx, cy, scale),
                         self._project(x0, half_h, z_slit, cx, cy, scale),
                     ]
-                    self._draw_quad(painter, quad, frame_pen, barrier_fill)
+                    glass = QLinearGradient(quad[0], quad[2])
+                    glass.setColorAt(0.0, QColor(51, 65, 85, 135))
+                    glass.setColorAt(1.0, QColor(15, 23, 42, 95))
+                    self._draw_quad(painter, quad, barrier_pen, glass)
 
-            # 2. Detection screen plane at z = +0.95
-            z_screen = 0.95
+            # Slit rim highlights
+            painter.setPen(QPen(beam_rim, 1.5))
+            for sign in (-1.0, 1.0):
+                sx = sign * s_center
+                for edge in (sx - s_half, sx + s_half):
+                    painter.drawLine(
+                        self._project(edge, -half_h, z_slit, cx, cy, scale),
+                        self._project(edge, half_h, z_slit, cx, cy, scale),
+                    )
+
+            # 2. Detection screen plane
             screen_quad = [
                 self._project(-half_w, -half_h, z_screen, cx, cy, scale),
                 self._project(half_w, -half_h, z_screen, cx, cy, scale),
                 self._project(half_w, half_h, z_screen, cx, cy, scale),
                 self._project(-half_w, half_h, z_screen, cx, cy, scale),
             ]
-            self._draw_quad(painter, screen_quad, frame_pen, QColor(15, 23, 42, 160))
+            screen_grad = QLinearGradient(screen_quad[0], screen_quad[2])
+            screen_grad.setColorAt(0.0, QColor(15, 23, 42, 175))
+            screen_grad.setColorAt(1.0, QColor(2, 6, 23, 145))
+            self._draw_quad(painter, screen_quad, QPen(QColor(148, 163, 184, 130), 1.2), screen_grad)
+
+            # Interference fringe band along screen mid-plane
+            if self._display_mode in ("both", "wave") and self._active:
+                max_i = max(max(self._active), max(self._classical, default=0.0), 1e-9)
+                n_bins = min(len(self._active), 96)
+                if n_bins > 1:
+                    step = (len(self._active) - 1) / float(n_bins - 1)
+                    for b in range(n_bins - 1):
+                        i0 = int(round(b * step))
+                        i1 = int(round((b + 1) * step))
+                        x0_m = self._positions_x[i0] if i0 < len(self._positions_x) else 0.0
+                        x1_m = self._positions_x[i1] if i1 < len(self._positions_x) else 0.0
+                        xn0 = (x0_m / self._half_width_m) * half_w
+                        xn1 = (x1_m / self._half_width_m) * half_w
+                        inten = 0.5 * (self._active[i0] + self._active[i1]) / max_i
+                        band_alpha = int(8 + 95 * max(0.0, min(1.0, inten)))
+                        band_pts = [
+                            self._project(xn0, -half_h * 0.65, z_screen, cx, cy, scale),
+                            self._project(xn1, -half_h * 0.65, z_screen, cx, cy, scale),
+                            self._project(xn1, half_h * 0.65, z_screen, cx, cy, scale),
+                            self._project(xn0, half_h * 0.65, z_screen, cx, cy, scale),
+                        ]
+                        self._draw_quad(
+                            painter,
+                            band_pts,
+                            Qt.PenStyle.NoPen,
+                            QColor(beam_color.red(), beam_color.green(), beam_color.blue(), band_alpha),
+                        )
 
             # 3. Wave envelope & intensity curves on screen
             if self._display_mode in ("both", "wave") and self._active:
                 max_i = max(max(self._active), max(self._classical, default=0.0), 1e-9)
                 wave_pts: list[QPointF] = []
+                base_pts: list[QPointF] = []
                 class_pts: list[QPointF] = []
-                n = len(self._positions_x)
                 for i, x_m in enumerate(self._positions_x):
                     x_norm = (x_m / self._half_width_m) * half_w
                     h_act = (self._active[i] / max_i) * 0.42
+                    base_pts.append(self._project(x_norm, -half_h, z_screen, cx, cy, scale))
                     wave_pts.append(self._project(x_norm, -half_h + h_act, z_screen, cx, cy, scale))
                     if self._show_classical and i < len(self._classical):
                         h_cls = (self._classical[i] / max_i) * 0.42
@@ -209,34 +324,51 @@ class Scene3DCanvas(QWidget):
                             self._project(x_norm, -half_h + h_cls, z_screen, cx, cy, scale)
                         )
 
-                painter.setPen(QPen(beam_color, 2.2))
-                for i in range(len(wave_pts) - 1):
-                    painter.drawLine(wave_pts[i], wave_pts[i + 1])
+                if len(wave_pts) > 1:
+                    fill_path = QPainterPath()
+                    fill_path.moveTo(base_pts[0])
+                    for pt in wave_pts:
+                        fill_path.lineTo(pt)
+                    fill_path.lineTo(base_pts[-1])
+                    fill_path.closeSubpath()
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(beam_soft)
+                    painter.drawPath(fill_path)
+
+                    curve_pen = QPen(beam_color, 2.2)
+                    curve_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                    curve_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                    painter.setPen(curve_pen)
+                    for i in range(len(wave_pts) - 1):
+                        painter.drawLine(wave_pts[i], wave_pts[i + 1])
 
                 if self._show_classical and len(class_pts) > 1:
-                    painter.setPen(QPen(QColor("#f59e0b"), 1.4, Qt.PenStyle.DashLine))
+                    cls_pen = QPen(QColor("#f59e0b"), 1.5, Qt.PenStyle.DashLine)
+                    painter.setPen(cls_pen)
                     for i in range(len(class_pts) - 1):
                         painter.drawLine(class_pts[i], class_pts[i + 1])
 
             # 4. Accumulated particle hits on screen
             if self._display_mode in ("both", "particles") and self._hits_x:
-                hit_color = QColor(beam_color)
-                hit_color.setAlpha(210)
-                painter.setPen(Qt.NoPen)
-                painter.setBrush(hit_color)
+                hit_halo = QColor(beam_color)
+                hit_halo.setAlpha(65)
+                hit_core = QColor("#f8fafc")
+                hit_core.setAlpha(225)
                 for x_norm, y_jit in zip(self._hits_x, self._hit_y_jitter):
                     pt = self._project(x_norm * half_w, y_jit * half_h, z_screen, cx, cy, scale)
-                    painter.drawEllipse(pt, 2.2, 2.2)
+                    painter.setPen(Qt.NoPen)
+                    painter.setBrush(hit_halo)
+                    painter.drawEllipse(pt, 3.6, 3.6)
+                    painter.setBrush(hit_core)
+                    painter.drawEllipse(pt, 1.6, 1.6)
 
-            # 5. Flying particles from source (z=-1.65) -> slit -> screen
+            # 5. Flying particles from source -> slit -> screen
             if self._display_mode in ("both", "particles") and self._flying_particles:
-                painter.setPen(Qt.NoPen)
-                painter.setBrush(QColor("#f8fafc"))
                 for t, x_target, y_target, slit_sign in self._flying_particles:
                     slit_x = slit_sign * s_center
                     if t < 0.45:
                         u = t / 0.45
-                        z_p = -1.65 + (z_slit - (-1.65)) * u
+                        z_p = z_source + (z_slit - z_source) * u
                         x_p = slit_x * u
                         y_p = 0.0
                     else:
@@ -245,13 +377,25 @@ class Scene3DCanvas(QWidget):
                         x_p = slit_x + (x_target * half_w - slit_x) * u
                         y_p = y_target * half_h * u
                     pt = self._project(x_p, y_p, z_p, cx, cy, scale)
-                    painter.drawEllipse(pt, 3.0, 3.0)
+                    painter.setPen(Qt.NoPen)
+                    painter.setBrush(beam_soft)
+                    painter.drawEllipse(pt, 5.5, 5.5)
+                    painter.setBrush(QColor("#f8fafc"))
+                    painter.drawEllipse(pt, 2.6, 2.6)
 
-            painter.setPen(QColor("#cbd5e1"))
+            # Minimalist research HUD
+            painter.setPen(QColor("#e2e8f0"))
             painter.drawText(
                 14,
                 24,
                 f"3D Double-Slit  |  Hits: {len(self._hits_x)}  |  Drag: rotate  |  Scroll: zoom",
+            )
+            painter.setPen(QColor("#94a3b8"))
+            painter.drawText(
+                14,
+                44,
+                f"Source: {self._source_mode.capitalize()} ({self._wavelength_nm:.0f} nm)  |  "
+                f"Yaw: {self._yaw_deg:.0f}°  Pitch: {self._pitch_deg:.0f}°",
             )
         finally:
             painter.end()
