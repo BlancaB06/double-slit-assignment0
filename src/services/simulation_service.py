@@ -103,3 +103,7 @@ class SimulationService:
         base = list(existing_hits) if existing_hits else []
         base.extend(new_hits)
         return base
+    def compute_profile(self) -> tuple[list[float], list[float]]:
+        """Backward-compatible wrapper returning (positions_x, active_intensity)."""
+        xs, active, _ = self.compute_profiles()
+        return xs, active
