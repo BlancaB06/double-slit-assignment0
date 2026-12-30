@@ -114,12 +114,18 @@ class MainWindow(QMainWindow):
         reset_btn.clicked.connect(self.reset_defaults)
 
         form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+        form.setHorizontalSpacing(10)
+        form.setVerticalSpacing(8)
+
         form.addRow(QLabel("<b>Double-Slit Controls</b>"))
-        form.addRow(self._slider_row(self.wavelength_slider, self.wavelength_lbl, "λ:"))
-        form.addRow(self._slider_row(self.separation_slider, self.separation_lbl, "d:"))
-        form.addRow(self._slider_row(self.width_slider, self.width_lbl, "a:"))
-        form.addRow(self._slider_row(self.distance_slider, self.distance_lbl, "L:"))
-        form.addRow(self._slider_row(self.screen_width_slider, self.screen_width_lbl, "W:"))
+        form.addRow("Wavelength (λ):", self._slider_widget(self.wavelength_slider, self.wavelength_lbl))
+        form.addRow("Slit separation (d):", self._slider_widget(self.separation_slider, self.separation_lbl))
+        form.addRow("Slit width (a):", self._slider_widget(self.width_slider, self.width_lbl))
+        form.addRow("Screen distance (L):", self._slider_widget(self.distance_slider, self.distance_lbl))
+        form.addRow("Screen width (W):", self._slider_widget(self.screen_width_slider, self.screen_width_lbl))
+
         form.addRow(QLabel("<b>Quantum Setup</b>"))
         form.addRow("Source:", self.source_combo)
         form.addRow("Display:", self.display_combo)
@@ -158,12 +164,14 @@ class MainWindow(QMainWindow):
         return slider, lbl
 
     @staticmethod
-    def _slider_row(slider: QSlider, lbl: QLabel, title: str) -> QWidget:
+    def _slider_widget(slider: QSlider, lbl: QLabel) -> QWidget:
         row = QWidget()
         hl = QHBoxLayout(row)
         hl.setContentsMargins(0, 0, 0, 0)
-        hl.addWidget(QLabel(title))
+        hl.setSpacing(8)
         hl.addWidget(slider, stretch=1)
+        lbl.setMinimumWidth(58)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         hl.addWidget(lbl)
         return row
 
