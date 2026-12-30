@@ -8,6 +8,7 @@ import random
 from PySide6.QtCore import QPointF, QTimer, Qt
 from PySide6.QtGui import (
     QColor,
+    QFont,
     QLinearGradient,
     QMouseEvent,
     QPainter,
@@ -145,16 +146,32 @@ class Scene3DCanvas(QWidget):
         factor = cam_dist / max(1.8, cam_dist + z2)
         return QPointF(cx + x1 * scale * factor * self._zoom, cy - y2 * scale * factor * self._zoom)
 
+    def _is_in_frustum(self, pt: QPointF, w: float, h: float, margin: float = 24.0) -> bool:
+        return (
+            -margin <= pt.x() <= w + margin
+            and -margin <= pt.y() <= h + margin
+        )
+
     def _draw_quad(self, painter: QPainter, pts: list[QPointF], pen: QPen, fill) -> None:
         painter.setPen(pen)
         painter.setBrush(fill)
         painter.drawPolygon(QPolygonF(pts))
 
-    def _draw_optical_bench(self, painter: QPainter, cx: float, cy: float, scale: float, half_w: float) -> None:
+    def _draw_label(self, painter: QPainter, pt: QPointF, text: str, w: float, h: float) -> None:
+        if not self._is_in_frustum(pt, w, h, margin=12.0):
+            return
+        font = QFont(painter.font())
+        font.setPixelSize(10)
+        painter.setFont(font)
+        painter.setPen(QColor(148, 163, 184, 195))
+        painter.drawText(QPointF(pt.x() + 6.0, pt.y() - 6.0), text)
+
+    def _draw_optical_bench(
+        self, painter: QPainter, cx: float, cy: float, scale: float, half_w: float
+    ) -> None:
         floor_y = -0.68
         z_min, z_max = -2.1, 1.45
 
-        # Subtle longitudinal rails
         for i in range(-4, 5):
             x = (i / 4.0) * half_w * 1.15
             p0 = self._project(x, floor_y, z_min, cx, cy, scale)
@@ -163,7 +180,6 @@ class Scene3DCanvas(QWidget):
             painter.setPen(QPen(QColor(148, 163, 184, alpha), 1.0))
             painter.drawLine(p0, p1)
 
-        # Transverse bench ticks
         for k in range(-6, 7):
             z = z_min + (k + 6) / 12.0 * (z_max - z_min)
             p0 = self._project(-half_w * 1.15, floor_y, z, cx, cy, scale)
@@ -184,7 +200,6 @@ class Scene3DCanvas(QWidget):
             cy = h * 0.56
             scale = min(w, h) * 0.42
 
-            # Radial vignette backdrop
             bg = QRadialGradient(QPointF(cx, cy * 0.85), max(w, h) * 0.72)
             bg.setColorAt(0.0, QColor("#111b33"))
             bg.setColorAt(0.6, QColor("#090f1d"))
@@ -203,7 +218,7 @@ class Scene3DCanvas(QWidget):
 
             z_slit = -0.75
             z_screen = 0.95
-            z_source = -1.75
+            z_source = -1.25
             half_w = 1.15
             half_h = 0.48
             s_center = self._slit_sep_norm * half_w
@@ -211,16 +226,39 @@ class Scene3DCanvas(QWidget):
 
             self._draw_optical_bench(painter, cx, cy, scale, half_w)
 
-            # Source emitter indicator
+            # Optical axis (dotted) & compact collimator ring
+            axis_p0 = self._project(0.0, 0.0, z_source, cx, cy, scale)
+            axis_p1 = self._project(0.0, 0.0, z_screen, cx, cy, scale)
+            axis_pen = QPen(QColor(148, 163, 184, 90), 1.0, Qt.PenStyle.DotLine)
+            painter.setPen(axis_pen)
+            painter.drawLine(axis_p0, axis_p1)
+
+            col_z = -1.04
+            col_pts = [
+                self._project(-0.14, -0.14, col_z, cx, cy, scale),
+                self._project(0.14, -0.14, col_z, cx, cy, scale),
+                self._project(0.14, 0.14, col_z, cx, cy, scale),
+                self._project(-0.14, 0.14, col_z, cx, cy, scale),
+            ]
+            painter.setPen(QPen(QColor(148, 163, 184, 125), 1.0))
+            painter.setBrush(QColor(30, 41, 59, 80))
+            painter.drawPolygon(QPolygonF(col_pts))
+
+            # Source emitter indicator (only when inside frustum)
             src_pt = self._project(0.0, 0.0, z_source, cx, cy, scale)
-            src_glow = QRadialGradient(src_pt, 18.0 * self._zoom)
-            src_glow.setColorAt(0.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 170))
-            src_glow.setColorAt(1.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 0))
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(src_glow)
-            painter.drawEllipse(src_pt, 18.0 * self._zoom, 18.0 * self._zoom)
-            painter.setBrush(QColor("#f8fafc"))
-            painter.drawEllipse(src_pt, 2.8, 2.8)
+            if self._is_in_frustum(src_pt, w, h, margin=16.0):
+                src_glow = QRadialGradient(src_pt, 16.0 * self._zoom)
+                src_glow.setColorAt(
+                    0.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 165)
+                )
+                src_glow.setColorAt(
+                    1.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 0)
+                )
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(src_glow)
+                painter.drawEllipse(src_pt, 16.0 * self._zoom, 16.0 * self._zoom)
+                painter.setBrush(QColor("#f8fafc"))
+                painter.drawEllipse(src_pt, 2.8, 2.8)
 
             # Volumetric diffraction cones from both slits to screen
             if self._display_mode in ("both", "wave"):
@@ -233,8 +271,12 @@ class Scene3DCanvas(QWidget):
                         self._project(-half_w * 0.85, half_h * 0.55, z_screen, cx, cy, scale),
                     ]
                     cone_grad = QLinearGradient(cone_pts[0], cone_pts[2])
-                    cone_grad.setColorAt(0.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 38))
-                    cone_grad.setColorAt(1.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 6))
+                    cone_grad.setColorAt(
+                        0.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 38)
+                    )
+                    cone_grad.setColorAt(
+                        1.0, QColor(beam_color.red(), beam_color.green(), beam_color.blue(), 6)
+                    )
                     self._draw_quad(painter, cone_pts, Qt.PenStyle.NoPen, cone_grad)
 
             # 1. Barrier plane with two slits (acrylic glass look)
@@ -304,7 +346,9 @@ class Scene3DCanvas(QWidget):
                             painter,
                             band_pts,
                             Qt.PenStyle.NoPen,
-                            QColor(beam_color.red(), beam_color.green(), beam_color.blue(), band_alpha),
+                            QColor(
+                                beam_color.red(), beam_color.green(), beam_color.blue(), band_alpha
+                            ),
                         )
 
             # 3. Wave envelope & intensity curves on screen
@@ -383,7 +427,33 @@ class Scene3DCanvas(QWidget):
                     painter.setBrush(QColor("#f8fafc"))
                     painter.drawEllipse(pt, 2.6, 2.6)
 
+            # Discrete plane labels (10px, slate)
+            self._draw_label(
+                painter,
+                self._project(-half_w * 0.85, half_h, z_source, cx, cy, scale),
+                "Source",
+                w,
+                h,
+            )
+            self._draw_label(
+                painter,
+                self._project(-half_w * 0.85, half_h, z_slit, cx, cy, scale),
+                "Slits",
+                w,
+                h,
+            )
+            self._draw_label(
+                painter,
+                self._project(-half_w * 0.85, half_h, z_screen, cx, cy, scale),
+                "Detector",
+                w,
+                h,
+            )
+
             # Minimalist research HUD
+            hud_font = QFont(painter.font())
+            hud_font.setPixelSize(12)
+            painter.setFont(hud_font)
             painter.setPen(QColor("#e2e8f0"))
             painter.drawText(
                 14,
