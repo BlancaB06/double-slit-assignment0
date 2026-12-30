@@ -1,104 +1,254 @@
+"""Main desktop window for the 3D Double-Slit Experiment Simulator."""
+
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDoubleSpinBox,
+    QCheckBox,
+    QComboBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
     QPushButton,
-    QSpinBox,
+    QScrollArea,
+    QSlider,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from services.simulation_service import SimulationConfig, SimulationService
+from src.services.simulation_service import SimulationConfig, SimulationService
+
 from .diagram_canvas import DoubleSlitDiagramCanvas
 from .interference_canvas import InterferenceCanvas
+from .scene_3d_canvas import Scene3DCanvas
+
+DARK_QSS = """
+QMainWindow, QWidget {
+    background-color: #0f172a;
+    color: #e2e8f0;
+    font-family: Segoe UI, sans-serif;
+}
+QPushButton {
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background-color: #334155;
+}
+QComboBox, QCheckBox {
+    padding: 4px;
+}
+QTabWidget::pane {
+    border: 1px solid #1e293b;
+}
+"""
 
 
 class MainWindow(QMainWindow):
-    """Desktop GUI for configuring and running double-slit simulations."""
+    """Desktop GUI with sliders, quantum controls, and 3D double-slit scene."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("Double-Slit Experiment Simulation")
-        self.resize(980, 520)
+        self.setWindowTitle("3D Double-Slit Experiment Simulator")
+        self.resize(1220, 720)
+        self.setStyleSheet(DARK_QSS)
 
-        self.canvas = InterferenceCanvas()
-        self.diagram_canvas = DoubleSlitDiagramCanvas()
+        self.scene_3d = Scene3DCanvas()
+        self.canvas_1d = InterferenceCanvas()
+        self.diagram_2d = DoubleSlitDiagramCanvas()
 
-        self.visualization_tabs = QTabWidget()
-        self.visualization_tabs.addTab(self.canvas, "Intensity Profile (1D)")
-        self.visualization_tabs.addTab(self.diagram_canvas, "Wave Diagram")
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.scene_3d, "3D Simulation")
+        self.tabs.addTab(self.canvas_1d, "Intensity (1D)")
+        self.tabs.addTab(self.diagram_2d, "Schematic (2D)")
 
-        self.status_label = QLabel("Ready")
+        self.status_label = QLabel("Ready.")
 
-        self.wavelength_nm = QDoubleSpinBox()
-        self.wavelength_nm.setRange(200.0, 1200.0)
-        self.wavelength_nm.setValue(532.0)
-        self.wavelength_nm.setSuffix(" nm")
+        # Sliders + value labels
+        self.wavelength_slider, self.wavelength_lbl = self._make_slider(380, 750, 532, " nm")
+        self.separation_slider, self.separation_lbl = self._make_slider(20, 400, 100, " µm")
+        self.width_slider, self.width_lbl = self._make_slider(5, 120, 20, " µm")
+        self.distance_slider, self.distance_lbl = self._make_slider(2, 50, 10, " dm")
+        self.screen_width_slider, self.screen_width_lbl = self._make_slider(5, 80, 20, " mm")
 
-        self.slit_sep_um = QDoubleSpinBox()
-        self.slit_sep_um.setRange(1.0, 2000.0)
-        self.slit_sep_um.setValue(100.0)
-        self.slit_sep_um.setSuffix(" µm")
+        for slider in (
+            self.wavelength_slider,
+            self.separation_slider,
+            self.width_slider,
+            self.distance_slider,
+            self.screen_width_slider,
+        ):
+            slider.valueChanged.connect(self._on_param_changed)
 
-        self.screen_dist_m = QDoubleSpinBox()
-        self.screen_dist_m.setRange(0.1, 10.0)
-        self.screen_dist_m.setValue(1.0)
-        self.screen_dist_m.setSuffix(" m")
+        self.source_combo = QComboBox()
+        self.source_combo.addItem("Photon (visible color)", "photon")
+        self.source_combo.addItem("Electron", "electron")
+        self.source_combo.currentIndexChanged.connect(self._on_param_changed)
 
-        self.num_samples = QSpinBox()
-        self.num_samples.setRange(11, 2001)
-        self.num_samples.setValue(401)
+        self.display_combo = QComboBox()
+        self.display_combo.addItem("Both (Wave + Particles)", "both")
+        self.display_combo.addItem("Wave only", "wave")
+        self.display_combo.addItem("Particles only", "particles")
+        self.display_combo.currentIndexChanged.connect(self._on_param_changed)
 
-        run_btn = QPushButton("Run Simulation")
-        run_btn.clicked.connect(self.run_simulation)
+        self.detector_chk = QCheckBox("Enable which-path detector")
+        self.detector_chk.stateChanged.connect(self._on_param_changed)
 
-        controls = QFormLayout()
-        controls.addRow("Wavelength:", self.wavelength_nm)
-        controls.addRow("Slit separation:", self.slit_sep_um)
-        controls.addRow("Screen distance:", self.screen_dist_m)
-        controls.addRow("Samples:", self.num_samples)
-        controls.addRow(run_btn)
-        controls.addRow(self.status_label)
+        self.classical_chk = QCheckBox("Show classical comparison curve")
+        self.classical_chk.setChecked(True)
+        self.classical_chk.stateChanged.connect(self._on_param_changed)
+
+        fire_btn = QPushButton("Fire 250 Particles")
+        fire_btn.clicked.connect(self.fire_particles)
+
+        clear_btn = QPushButton("Clear Hits")
+        clear_btn.clicked.connect(self.clear_hits)
+
+        reset_btn = QPushButton("Reset Defaults")
+        reset_btn.clicked.connect(self.reset_defaults)
+
+        form = QFormLayout()
+        form.addRow(QLabel("<b>Double-Slit Controls</b>"))
+        form.addRow(self._slider_row(self.wavelength_slider, self.wavelength_lbl, "λ:"))
+        form.addRow(self._slider_row(self.separation_slider, self.separation_lbl, "d:"))
+        form.addRow(self._slider_row(self.width_slider, self.width_lbl, "a:"))
+        form.addRow(self._slider_row(self.distance_slider, self.distance_lbl, "L:"))
+        form.addRow(self._slider_row(self.screen_width_slider, self.screen_width_lbl, "W:"))
+        form.addRow(QLabel("<b>Quantum Setup</b>"))
+        form.addRow("Source:", self.source_combo)
+        form.addRow("Display:", self.display_combo)
+        form.addRow(self.detector_chk)
+        form.addRow(self.classical_chk)
+        form.addRow(fire_btn)
+        form.addRow(clear_btn)
+        form.addRow(reset_btn)
+        form.addRow(self.status_label)
 
         panel = QWidget()
-        panel.setLayout(controls)
-        panel.setFixedWidth(280)
+        panel.setLayout(form)
+
+        scroll = QScrollArea()
+        scroll.setWidget(panel)
+        scroll.setWidgetResizable(True)
+        scroll.setFixedWidth(330)
 
         layout = QHBoxLayout()
-        layout.addWidget(panel)
-        layout.addWidget(self.visualization_tabs, stretch=1)
+        layout.addWidget(scroll)
+        layout.addWidget(self.tabs, stretch=1)
 
-        container = QWidget()
-        container.setLayout(layout)
-        self.setCentralWidget(container)
+        root = QWidget()
+        root.setLayout(layout)
+        self.setCentralWidget(root)
 
         self.run_simulation()
 
+    @staticmethod
+    def _make_slider(min_v: int, max_v: int, init_v: int, suffix: str) -> tuple[QSlider, QLabel]:
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(min_v, max_v)
+        slider.setValue(init_v)
+        lbl = QLabel(f"{init_v}{suffix}")
+        lbl.setProperty("suffix", suffix)
+        return slider, lbl
+
+    @staticmethod
+    def _slider_row(slider: QSlider, lbl: QLabel, title: str) -> QWidget:
+        row = QWidget()
+        hl = QHBoxLayout(row)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.addWidget(QLabel(title))
+        hl.addWidget(slider, stretch=1)
+        hl.addWidget(lbl)
+        return row
+
+    def _sync_labels(self) -> None:
+        pairs = [
+            (self.wavelength_slider, self.wavelength_lbl, " nm"),
+            (self.separation_slider, self.separation_lbl, " µm"),
+            (self.width_slider, self.width_lbl, " µm"),
+            (self.distance_slider, self.distance_lbl, " dm"),
+            (self.screen_width_slider, self.screen_width_lbl, " mm"),
+        ]
+        for slider, lbl, suffix in pairs:
+            lbl.setText(f"{slider.value()}{suffix}")
+
     def build_config(self) -> SimulationConfig:
         return SimulationConfig(
-            wavelength_m=self.wavelength_nm.value() * 1e-9,
-            slit_separation_m=self.slit_sep_um.value() * 1e-6,
-            screen_distance_m=self.screen_dist_m.value(),
-            num_samples=self.num_samples.value(),
+            wavelength_m=self.wavelength_slider.value() * 1e-9,
+            slit_separation_m=self.separation_slider.value() * 1e-6,
+            slit_width_m=self.width_slider.value() * 1e-6,
+            screen_distance_m=self.distance_slider.value() * 0.1,
+            screen_half_width_m=self.screen_width_slider.value() * 0.5e-3,
+            num_samples=301,
+            source_mode=str(self.source_combo.currentData()),
+            display_mode=str(self.display_combo.currentData()),
+            which_path_detector=self.detector_chk.isChecked(),
+            show_classical_curve=self.classical_chk.isChecked(),
         )
+
+    def _on_param_changed(self) -> None:
+        self._sync_labels()
+        self.run_simulation()
 
     def run_simulation(self) -> None:
         try:
             config = self.build_config()
             service = SimulationService(config)
-            positions, intensities = service.compute_profile()
-            self.canvas.set_profile(positions, intensities)
-            self.diagram_canvas.set_simulation_data(
+            xs, active, classical = service.compute_profiles()
+
+            self.scene_3d.set_scene_data(
+                wavelength_m=config.wavelength_m,
+                half_width_m=config.screen_half_width_m,
+                slit_separation_m=config.slit_separation_m,
+                slit_width_m=config.slit_width_m,
+                positions_x=xs,
+                active_intensity=active,
+                classical_intensity=classical,
+                source_mode=config.source_mode,
+                display_mode=config.display_mode,
+                show_classical=config.show_classical_curve,
+            )
+            self.canvas_1d.set_profile(xs, active)
+            self.diagram_2d.set_simulation_data(
                 wavelength_m=config.wavelength_m,
                 slit_separation_m=config.slit_separation_m,
-                intensities=intensities,
+                intensities=active,
             )
-            self.status_label.setText(f"Peak intensity: {max(intensities):.4f}")
-        except ValueError as exc:
+            self.status_label.setText(f"Peak I: {max(active):.4f}")
+        except (ValueError, TypeError) as exc:
             QMessageBox.critical(self, "Invalid parameters", str(exc))
+
+    def fire_particles(self) -> None:
+        try:
+            config = self.build_config()
+            service = SimulationService(config)
+            new_hits = service.fire_particles(count=250)
+            self.scene_3d.add_hits(new_hits)
+            self.status_label.setText("Fired 250 particles.")
+        except (ValueError, TypeError) as exc:
+            QMessageBox.critical(self, "Invalid parameters", str(exc))
+
+    def clear_hits(self) -> None:
+        self.scene_3d.clear_hits()
+        self.status_label.setText("Hits cleared.")
+
+    def reset_defaults(self) -> None:
+        self.wavelength_slider.setValue(532)
+        self.separation_slider.setValue(100)
+        self.width_slider.setValue(20)
+        self.distance_slider.setValue(10)
+        self.screen_width_slider.setValue(20)
+        self.source_combo.setCurrentIndex(0)
+        self.display_combo.setCurrentIndex(0)
+        self.detector_chk.setChecked(False)
+        self.classical_chk.setChecked(True)
+        self.scene_3d.reset_camera()
+        self._sync_labels()
+        self.run_simulation()
+        self.status_label.setText("Defaults restored.")
