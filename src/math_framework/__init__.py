@@ -5,6 +5,7 @@ from .wave_optics import (
     double_slit_amplitude,
     double_slit_intensity,
     sample_screen_intensity,
+
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "double_slit_amplitude",
     "double_slit_intensity",
     "sample_screen_intensity",
+    "build_intensity_grid"
 ]
