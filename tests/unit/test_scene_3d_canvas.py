@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QMouseEvent, QWheelEvent
+from PySide6.QtGui import QMouseEvent, QPointingDevice, QWheelEvent
 from PySide6.QtWidgets import QApplication
 
 from src.gui.scene_3d_canvas import Scene3DCanvas
@@ -43,25 +43,33 @@ def test_scene_3d_state_camera_and_render(qapp: QApplication) -> None:
     assert len(canvas._hits_x) == 2
     assert len(canvas._flying_particles) == 2
 
-    # Advance animation timer tick
     for _ in range(30):
         canvas._tick()
     assert len(canvas._flying_particles) == 0
 
-    # Mouse drag & wheel
+    device = QPointingDevice.primaryPointingDevice()
+    local_press = QPointF(100.0, 100.0)
+    global_press = QPointF(canvas.mapToGlobal(QPoint(100, 100)))
     press = QMouseEvent(
         QMouseEvent.Type.MouseButtonPress,
-        QPointF(100.0, 100.0),
+        local_press,
+        global_press,
         Qt.MouseButton.LeftButton,
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
+        device,
     )
+
+    local_move = QPointF(160.0, 130.0)
+    global_move = QPointF(canvas.mapToGlobal(QPoint(160, 130)))
     move = QMouseEvent(
         QMouseEvent.Type.MouseMove,
-        QPointF(160.0, 130.0),
-        Qt.MouseButton.LeftButton,
+        local_move,
+        global_move,
+        Qt.MouseButton.NoButton,
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
+        device,
     )
     canvas.mousePressEvent(press)
     canvas.mouseMoveEvent(move)
