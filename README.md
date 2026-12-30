@@ -1,7 +1,10 @@
 # Double-Slit Experiment Simulation (Assignment 0)
 
 2D/3D desktop simulation illustrating the wave-particle duality of light for the Advanced Problem Solving course (UBB).
-
+## Features
+- 2D interference/intensity diagrams and schematic view
+- Interactive 3D optical bench (`Scene3DCanvas`): drag to rotate, scroll to zoom, source/slit/detector planes, diffraction cones, particle hits, and classical comparison overlay
+- Which-path detector toggle and wave/particle/combined display modes
 ## Architecture (3-Tier Layered)
 Enforced unidirectional dependency flow: `math_framework` → `services` → `gui`.
 
